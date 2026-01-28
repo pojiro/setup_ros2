@@ -1,26 +1,41 @@
+# ========================================
+# Ansible インベントリファイル設定例
+# ========================================
+# 
+# [グループ名] - ターゲットホストのリスト
+# [グループ名:vars] - そのグループの全ホストに適用される共通変数
+# 
+# 優先順位: ホスト個別設定 > グループ変数(:vars)
+# ========================================
+
 # SSH鍵認証を使用する場合の例
-[ros2_targets_ssh_key]
+[ros2_targets]
 192.168.1.100
 robot-pc.local
 
-[ros2_targets_ssh_key:vars]
+# グループ変数: 上記の全ホストに適用される共通設定
+[ros2_targets:vars]
 ansible_user=ubuntu
 ansible_ssh_private_key_file=~/.ssh/id_rsa
 
 # パスワード認証を使用する場合の例
-[ros2_targets_password]
+[ros2_targets]
 192.168.1.101
 robot-pc2.local
 
-[ros2_targets_password:vars]
+# グループ変数: 上記の全ホストに適用される共通設定
+[ros2_targets:vars]
 ansible_user=ubuntu
 ansible_ssh_pass=your_ssh_password
 ansible_become_pass=your_sudo_password
+ansible_ssh_common_args='-o PreferredAuthentications=password'
 
 # 混在する場合の例（ホスト別に設定）
-[ros2_targets_mixed]
+[ros2_targets]
+# ホスト個別設定: このホストのみに適用（グループ変数より優先）
 192.168.1.100 ansible_ssh_private_key_file=~/.ssh/id_rsa
-192.168.1.101 ansible_ssh_pass=password123 ansible_become_pass=sudo123
+192.168.1.101 ansible_ssh_pass=password123 ansible_become_pass=sudo123 ansible_ssh_common_args='-o PreferredAuthentications=password'
 
-[ros2_targets_mixed:vars]
+# グループ変数: 個別設定がないホストに適用される共通設定
+[ros2_targets:vars]
 ansible_user=ubuntu
