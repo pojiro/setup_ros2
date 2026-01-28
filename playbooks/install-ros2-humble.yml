@@ -44,9 +44,9 @@
       apt:
         upgrade: yes
 
-    - name: Install ROS 2 Desktop
+    - name: Install ROS 2 Base
       apt:
-        name: ros-{{ ros2_distro }}-desktop
+        name: ros-{{ ros2_distro }}-ros-base
         state: present
 
     - name: Set up environment
