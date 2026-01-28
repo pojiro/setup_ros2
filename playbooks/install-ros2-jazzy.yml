@@ -17,32 +17,40 @@
         state: present
 
     - name: Add Ubuntu Universe repository
-      shell: sudo add-apt-repository universe
+      shell: sudo add-apt-repository universe -y
       
     - name: Update apt and install curl
       shell: sudo apt update && sudo apt install curl -y
 
-    - name: Get latest ros-apt-source version
+    - name: Get ROS_APT_SOURCE_VERSION and download ros2-apt-source package
       shell: |
-        curl -s https://api.github.com/repos/ros-infrastructure/ros-apt-source/releases/latest | grep -F "tag_name" | sed 's/.*"tag_name": "//g' | sed 's/".*//g'
-      register: ros_apt_source_version
-
-    - name: Download ros2-apt-source package
-      get_url:
-        url: "https://github.com/ros-infrastructure/ros-apt-source/releases/download/{{ ros_apt_source_version.stdout }}/ros2-apt-source_{{ ros_apt_source_version.stdout | regex_replace('^v', '') }}_all.deb"
-        dest: /tmp/ros2-apt-source.deb
+        export ROS_APT_SOURCE_VERSION=$(curl -s https://api.github.com/repos/ros-infrastructure/ros-apt-source/releases/latest | grep -F "tag_name" | awk -F\" '{print $4}')
+        curl -L -o /tmp/ros2-apt-source.deb "https://github.com/ros-infrastructure/ros-apt-source/releases/download/${ROS_APT_SOURCE_VERSION}/ros2-apt-source_${ROS_APT_SOURCE_VERSION}.$(. /etc/os-release && echo ${UBUNTU_CODENAME:-${VERSION_CODENAME}})_all.deb"
 
     - name: Install ros2-apt-source package
-      apt:
-        deb: /tmp/ros2-apt-source.deb
+      shell: sudo dpkg -i /tmp/ros2-apt-source.deb
 
-    - name: Update apt repository caches
+    - name: Update apt repository caches after setting up repositories
       apt:
         update_cache: yes
 
     - name: Ensure system is up to date
       apt:
         upgrade: yes
+
+    # ========================================
+    # WORKAROUND: Not in official documentation
+    # Installing missing dependencies manually
+    # ========================================
+    - name: "[WORKAROUND] Install missing ROS2 dependencies (not in official docs)"
+      apt:
+        name:
+          - ros-jazzy-tracetools
+          - ros-jazzy-rmw-fastrtps-cpp
+          - ros-jazzy-rmw-cyclonedds-cpp
+          - ros-jazzy-rmw-connextdds
+        state: present
+        update_cache: yes
 
     - name: Install ROS 2 Base
       apt:
