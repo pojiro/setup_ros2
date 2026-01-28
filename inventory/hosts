@@ -10,3 +10,4 @@ ansible_user=ubuntu
 # パスワード認証を使用する場合
 ansible_ssh_pass=your_password_here
 ansible_become_pass=your_sudo_password_here
+ansible_ssh_common_args='-o PreferredAuthentications=password'
