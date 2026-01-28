@@ -1,7 +1,7 @@
 ---
 - name: Setup ROS2 workspace and build raspimouse2 package
   hosts: ros2_targets
-  become: yes
+  become: no
   vars:
     ubuntu_to_ros2:
       "22.04": "humble"
@@ -21,8 +21,6 @@
     - name: Verify ROS2 installation
       shell: |
         bash -c 'source /opt/ros/{{ ros2_distro }}/setup.bash && test -n "$ROS_DISTRO" && echo $ROS_DISTRO'
-      become: no
-      become_user: "{{ ansible_user }}"
       register: ros2_distro_check
 
     - name: Display ROS2 status
@@ -30,40 +28,28 @@
         msg: "ROS2 {{ ros2_distro_check.stdout }} is available and working"
 
     # ========================================
-    # ROS2 Workspace Setup and Package Build
+    # Install Required Tools First
     # ========================================
-    - name: Create workspace directory
-      file:
-        path: "/home/{{ ansible_user }}/ros2_ws/src"
-        state: directory
-        owner: "{{ ansible_user }}"
-        group: "{{ ansible_user }}"
-      become: no
-      become_user: "{{ ansible_user }}"
-
-    - name: Clone raspimouse2 package
-      shell: |
-        cd /home/{{ ansible_user }}/ros2_ws
-        git clone -b {{ ros2_distro }} https://github.com/rt-net/raspimouse2
-      become: no
-      become_user: "{{ ansible_user }}"
-
     - name: Install build tools
       apt:
         name:
           - build-essential
           - cmake
+          - git
         state: present
+      become: yes
 
     - name: Install rosdep
       apt:
         name: python3-rosdep
         state: present
+      become: yes
 
     - name: Install colcon build tool
       apt:
         name: python3-colcon-common-extensions
         state: present
+      become: yes
 
     - name: Initialize rosdep (if not already done)
       shell: |
@@ -74,35 +60,48 @@
 
     - name: Update rosdep
       shell: rosdep update
-      become: no
-      become_user: "{{ ansible_user }}"
+      failed_when: false  # Allow failure in case of network issues
+
+    # ========================================
+    # ROS2 Workspace Setup and Package Build
+    # ========================================
+    - name: Create workspace directory
+      file:
+        path: "/home/{{ ansible_user }}/ros2_ws/src"
+        state: directory
+
+    - name: Check if raspimouse2 already exists
+      stat:
+        path: "/home/{{ ansible_user }}/ros2_ws/raspimouse2"
+      register: raspimouse2_exists
+
+    - name: Clone raspimouse2 package
+      shell: |
+        cd /home/{{ ansible_user }}/ros2_ws
+        git clone -b {{ ros2_distro }} https://github.com/rt-net/raspimouse2
+      when: not raspimouse2_exists.stat.exists
 
     - name: Install rosdep dependencies
       shell: |
         cd /home/{{ ansible_user }}/ros2_ws
         bash -c 'source /opt/ros/{{ ros2_distro }}/setup.bash && rosdep install -r -y -i --from-paths .'
-      become: no
-      become_user: "{{ ansible_user }}"
+      failed_when: false  # Allow failure for missing dependencies
 
     - name: Build ROS2 workspace
       shell: |
         cd /home/{{ ansible_user }}/ros2_ws
         bash -c 'source /opt/ros/{{ ros2_distro }}/setup.bash && colcon build'
-      become: no
-      become_user: "{{ ansible_user }}"
 
     - name: Add workspace setup to bashrc
       lineinfile:
         path: "/home/{{ ansible_user }}/.bashrc"
-        line: "source ~/ros2_ws/install/setup.bash"
+        line: "source /home/{{ ansible_user }}/ros2_ws/install/setup.bash"
         create: yes
-      become: no
-      become_user: "{{ ansible_user }}"
 
     - name: Display completion message
       debug:
         msg:
           - "ROS2 workspace setup completed successfully!"
-          - "Workspace location: ~/ros2_ws"
+          - "Workspace location: /home/{{ ansible_user }}/ros2_ws"
           - "Package: raspimouse2 ({{ ros2_distro }} branch)"
-          - "To use the workspace, run: source ~/ros2_ws/install/setup.bash"
+          - "To use the workspace, run: source /home/{{ ansible_user }}/ros2_ws/install/setup.bash"
