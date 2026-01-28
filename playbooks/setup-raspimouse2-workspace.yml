@@ -1,0 +1,108 @@
+---
+- name: Setup ROS2 workspace and build raspimouse2 package
+  hosts: ros2_targets
+  become: yes
+  vars:
+    ubuntu_to_ros2:
+      "22.04": "humble"
+      "24.04": "jazzy"
+    ros2_distro: "{{ ubuntu_to_ros2[ansible_distribution_version] | default('unknown') }}"
+
+  tasks:
+    - name: Detect ROS2 distribution based on Ubuntu version
+      debug:
+        msg: "Detected ROS2 distribution: {{ ros2_distro }} for Ubuntu {{ ansible_distribution_version }}"
+
+    - name: Fail if unsupported Ubuntu version
+      fail:
+        msg: "Unsupported Ubuntu version: {{ ansible_distribution_version }}. Supported versions: 22.04 (humble), 24.04 (jazzy)"
+      when: ros2_distro == "unknown"
+
+    - name: Verify ROS2 installation
+      shell: |
+        bash -c 'source /opt/ros/{{ ros2_distro }}/setup.bash && test -n "$ROS_DISTRO" && echo $ROS_DISTRO'
+      become: no
+      become_user: "{{ ansible_user }}"
+      register: ros2_distro_check
+
+    - name: Display ROS2 status
+      debug:
+        msg: "ROS2 {{ ros2_distro_check.stdout }} is available and working"
+
+    # ========================================
+    # ROS2 Workspace Setup and Package Build
+    # ========================================
+    - name: Create workspace directory
+      file:
+        path: "/home/{{ ansible_user }}/ros2_ws/src"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+      become: no
+      become_user: "{{ ansible_user }}"
+
+    - name: Clone raspimouse2 package
+      shell: |
+        cd /home/{{ ansible_user }}/ros2_ws
+        git clone -b {{ ros2_distro }} https://github.com/rt-net/raspimouse2
+      become: no
+      become_user: "{{ ansible_user }}"
+
+    - name: Install build tools
+      apt:
+        name:
+          - build-essential
+          - cmake
+        state: present
+
+    - name: Install rosdep
+      apt:
+        name: python3-rosdep
+        state: present
+
+    - name: Install colcon build tool
+      apt:
+        name: python3-colcon-common-extensions
+        state: present
+
+    - name: Initialize rosdep (if not already done)
+      shell: |
+        if [ ! -f /etc/ros/rosdep/sources.list.d/20-default.list ]; then
+          rosdep init
+        fi
+      become: yes
+
+    - name: Update rosdep
+      shell: rosdep update
+      become: no
+      become_user: "{{ ansible_user }}"
+
+    - name: Install rosdep dependencies
+      shell: |
+        cd /home/{{ ansible_user }}/ros2_ws
+        bash -c 'source /opt/ros/{{ ros2_distro }}/setup.bash && rosdep install -r -y -i --from-paths .'
+      become: no
+      become_user: "{{ ansible_user }}"
+
+    - name: Build ROS2 workspace
+      shell: |
+        cd /home/{{ ansible_user }}/ros2_ws
+        bash -c 'source /opt/ros/{{ ros2_distro }}/setup.bash && colcon build'
+      become: no
+      become_user: "{{ ansible_user }}"
+
+    - name: Add workspace setup to bashrc
+      lineinfile:
+        path: "/home/{{ ansible_user }}/.bashrc"
+        line: "source ~/ros2_ws/install/setup.bash"
+        create: yes
+      become: no
+      become_user: "{{ ansible_user }}"
+
+    - name: Display completion message
+      debug:
+        msg:
+          - "ROS2 workspace setup completed successfully!"
+          - "Workspace location: ~/ros2_ws"
+          - "Package: raspimouse2 ({{ ros2_distro }} branch)"
+          - "To use the workspace, run: source ~/ros2_ws/install/setup.bash"
