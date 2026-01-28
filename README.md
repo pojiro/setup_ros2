@@ -98,6 +98,36 @@ ansible-playbook playbooks/install-ros2-humble.yml
 ansible-playbook playbooks/install-ros2-jazzy.yml
 ```
 
+#### 途中のステップから実行する場合
+
+何らかの理由でplaybookの実行が途中で止まった場合や、特定のタスクから再開したい場合は、`--start-at-task`オプションを使用できます：
+
+```bash
+# 特定のタスクから開始する例
+ansible-playbook playbooks/install-ros2-humble.yml --start-at-task="Update apt repository caches after setting up repositories"
+
+# または
+ansible-playbook playbooks/install-ros2-jazzy.yml --start-at-task="Install ROS 2 Base"
+```
+
+利用可能なタスク名を確認するには、`--list-tasks`オプションを使用してください：
+
+```bash
+ansible-playbook playbooks/install-ros2-humble.yml --list-tasks
+```
+
+**主要なタスク名:**
+- `Set locale`
+- `Install software-properties-common`
+- `Add Ubuntu Universe repository`
+- `Update apt and install curl`
+- `Get ROS_APT_SOURCE_VERSION and download ros2-apt-source package`
+- `Install ros2-apt-source package`
+- `Update apt repository caches after setting up repositories`
+- `Ensure system is up to date`
+- `Install ROS 2 Base`
+- `Set up environment`
+
 ## 対応OS
 
 - **ROS2 Humble**: Ubuntu 22.04 (Jammy)
@@ -105,11 +135,8 @@ ansible-playbook playbooks/install-ros2-jazzy.yml
 
 ## インストールされるパッケージ
 
-- ROS2 Desktop（フルインストール）
-- FastRTPS および CycloneDX RMW実装
-- colcon（ビルドツール）
-- rosdep（依存関係管理）
-- vcstool（バージョン管理ツール）
+- ROS2 Base（基本パッケージ）
+- 必要な依存関係とシステムパッケージ
 
 ## 実行後の確認
 
@@ -120,13 +147,30 @@ source /opt/ros/humble/setup.bash  # または jazzy
 ros2 --help
 ```
 
+**注意**: このplaybookはROS2 Baseパッケージのみをインストールします。追加のパッケージ（Desktop、開発ツールなど）が必要な場合は、手動でインストールしてください：
+
+```bash
+# ROS2 Desktopパッケージをインストールする場合
+sudo apt install ros-humble-desktop  # または ros-jazzy-desktop
+
+# 開発ツールをインストールする場合
+sudo apt install python3-colcon-common-extensions python3-rosdep python3-vcstool
+```
+
 ## 注意事項
 
 - ターゲットマシンにsudo権限が必要です
 - インターネット接続が必要です
-- 初回実行時はrosdepの初期化に時間がかかる場合があります
+- このplaybookはROS2 Baseパッケージのみをインストールします
 - パスワード認証を使用する場合は`sshpass`のインストールが必要です
 - パスワードをインベントリファイルに平文で保存するのはセキュリティ上推奨されません。本番環境では以下の方法を検討してください：
   - Ansible Vault を使用してパスワードを暗号化
   - SSH鍵認証の使用
   - 環境変数での設定
+
+## 参考資料
+
+このplaybookは以下のROS2公式ドキュメントを参考に作成されています：
+
+- **ROS2 Humble**: [Ubuntu (deb packages) — ROS 2 Documentation: Humble documentation](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debians.html)
+- **ROS2 Jazzy**: [Ubuntu (deb packages) — ROS 2 Documentation: Jazzy documentation](https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debians.html)
