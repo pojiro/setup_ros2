@@ -1,0 +1,58 @@
+---
+- name: Install ROS2 Jazzy following official documentation
+  hosts: ros2_targets
+  become: yes
+  vars:
+    ros2_distro: jazzy
+  
+  tasks:
+    - name: Set locale
+      locale_gen:
+        name: en_US.UTF-8
+        state: present
+
+    - name: Install software-properties-common
+      apt:
+        name: software-properties-common
+        state: present
+
+    - name: Add Ubuntu Universe repository
+      shell: sudo add-apt-repository universe
+      
+    - name: Update apt and install curl
+      shell: sudo apt update && sudo apt install curl -y
+
+    - name: Get latest ros-apt-source version
+      shell: |
+        curl -s https://api.github.com/repos/ros-infrastructure/ros-apt-source/releases/latest | grep -F "tag_name" | sed 's/.*"tag_name": "//g' | sed 's/".*//g'
+      register: ros_apt_source_version
+
+    - name: Download ros2-apt-source package
+      get_url:
+        url: "https://github.com/ros-infrastructure/ros-apt-source/releases/download/{{ ros_apt_source_version.stdout }}/ros2-apt-source_{{ ros_apt_source_version.stdout | regex_replace('^v', '') }}_all.deb"
+        dest: /tmp/ros2-apt-source.deb
+
+    - name: Install ros2-apt-source package
+      apt:
+        deb: /tmp/ros2-apt-source.deb
+
+    - name: Update apt repository caches
+      apt:
+        update_cache: yes
+
+    - name: Ensure system is up to date
+      apt:
+        upgrade: yes
+
+    - name: Install ROS 2 Desktop
+      apt:
+        name: ros-{{ ros2_distro }}-desktop
+        state: present
+
+    - name: Set up environment
+      lineinfile:
+        path: "/home/{{ ansible_user }}/.bashrc"
+        line: "source /opt/ros/{{ ros2_distro }}/setup.bash"
+        create: yes
+      become: no
+      become_user: "{{ ansible_user }}"
